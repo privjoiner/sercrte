@@ -1,0 +1,243 @@
+(function()
+    repeat wait() until game:IsLoaded()
+    local running = false
+    local locked = false
+    local lastJobId = ""
+
+    local function prints(str)
+        print("[AutoJoiner]: " .. str)
+    end
+
+    -- Crear la interfaz HUB mejorada
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "AutoJoinerHub"
+    ScreenGui.Parent = game:GetService("CoreGui")
+
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Size = UDim2.new(0, 340, 0, 120)
+    MainFrame.Position = UDim2.new(0.5, -170, 0.18, 0)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(36, 41, 46)
+    MainFrame.BackgroundTransparency = 0.08
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = ScreenGui
+
+    -- Esquinas redondeadas
+    local UICorner = Instance.new("UICorner")
+    UICorner.CornerRadius = UDim.new(0, 18)
+    UICorner.Parent = MainFrame
+
+    -- Sombra
+    local DropShadow = Instance.new("ImageLabel")
+    DropShadow.Name = "DropShadow"
+    DropShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+    DropShadow.Position = UDim2.new(0.5, 0, 0.5, 0)
+    DropShadow.Size = UDim2.new(1, 36, 1, 36)
+    DropShadow.BackgroundTransparency = 1
+    DropShadow.Image = "rbxassetid://6015897843"
+    DropShadow.ImageTransparency = 0.6
+    DropShadow.Parent = MainFrame
+    DropShadow.ZIndex = 0
+
+    -- Título
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(1, -20, 0, 28)
+    Title.Position = UDim2.new(0, 10, 0, 6)
+    Title.Text = "AutoJoiner"
+    Title.Font = Enum.Font.GothamBlack
+    Title.TextSize = 22
+    Title.TextColor3 = Color3.fromRGB(255, 85, 85)
+    Title.BackgroundTransparency = 1
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.Parent = MainFrame
+
+    -- Botón principal
+    local MainButton = Instance.new("TextButton")
+    MainButton.Size = UDim2.new(0, 220, 0, 38)
+    MainButton.Position = UDim2.new(0, 16, 0, 40)
+    MainButton.Text = "HOPPER"
+    MainButton.Font = Enum.Font.GothamSemibold
+    MainButton.TextSize = 20
+    MainButton.TextColor3 = Color3.fromRGB(255,255,255)
+    MainButton.BackgroundColor3 = Color3.fromRGB(60, 120, 220)
+    MainButton.AutoButtonColor = false
+    MainButton.Parent = MainFrame
+
+    local MainBtnCorner = Instance.new("UICorner")
+    MainBtnCorner.CornerRadius = UDim.new(0, 12)
+    MainBtnCorner.Parent = MainButton
+
+    -- Hover efecto
+    MainButton.MouseEnter:Connect(function()
+        MainButton.BackgroundColor3 = Color3.fromRGB(80, 150, 255)
+    end)
+    MainButton.MouseLeave:Connect(function()
+        MainButton.BackgroundColor3 = running and Color3.fromRGB(60,180,60) or Color3.fromRGB(60,120,220)
+    end)
+
+    -- Botón candado
+    local LockButton = Instance.new("TextButton")
+    LockButton.Size = UDim2.new(0, 38, 0, 38)
+    LockButton.Position = UDim2.new(0, 260, 0, 40)
+    LockButton.Font = Enum.Font.GothamBlack
+    LockButton.TextSize = 26
+    LockButton.BackgroundColor3 = Color3.fromRGB(255, 85, 85)
+    LockButton.Text = "🔓"
+    LockButton.AutoButtonColor = false
+    LockButton.Parent = MainFrame
+
+    local LockBtnCorner = Instance.new("UICorner")
+    LockBtnCorner.CornerRadius = UDim.new(0, 12)
+    LockBtnCorner.Parent = LockButton
+
+    LockButton.MouseEnter:Connect(function()
+        LockButton.BackgroundColor3 = Color3.fromRGB(255, 120, 120)
+    end)
+    LockButton.MouseLeave:Connect(function()
+        LockButton.BackgroundColor3 = Color3.fromRGB(255, 85, 85)
+    end)
+
+    -- Estado
+    local StatusLabel = Instance.new("TextLabel")
+    StatusLabel.Size = UDim2.new(1, -20, 0, 22)
+    StatusLabel.Position = UDim2.new(0, 10, 0, 88)
+    StatusLabel.Text = "Ready to start..."
+    StatusLabel.Font = Enum.Font.GothamSemibold
+    StatusLabel.TextSize = 16
+    StatusLabel.TextColor3 = Color3.fromRGB(180, 200, 220)
+    StatusLabel.BackgroundTransparency = 1
+    StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    StatusLabel.Parent = MainFrame
+
+    -- Actualizar candado y movimiento
+    local function updateLock()
+        if locked then
+            LockButton.Text = "🔒"
+            MainFrame.Active = false
+            MainFrame.Draggable = false
+            prints("Bloqueado: no puedes mover la GUI.")
+        else
+            LockButton.Text = "🔓"
+            MainFrame.Active = true
+            MainFrame.Draggable = true
+            prints("Desbloqueado: puedes mover la GUI.")
+        end
+    end
+
+    LockButton.MouseButton1Click:Connect(function()
+        locked = not locked
+        updateLock()
+    end)
+    updateLock()
+
+    -- Tecla L para candado
+    game:GetService("UserInputService").InputBegan:Connect(function(input, gp)
+        if gp then return end
+        if input.KeyCode == Enum.KeyCode.L then
+            locked = not locked
+            updateLock()
+        end
+    end)
+
+    -- Cambiar estado con tecla E
+    local function toggleAutoJoiner()
+        running = not running
+        if running then
+            MainButton.Text = "WORKING..."
+            MainButton.BackgroundColor3 = Color3.fromRGB(60,180,60)
+            StatusLabel.Text = lastJobId ~= "" and ("→ Job-ID copiado: " .. lastJobId) or "Esperando Job-ID..."
+            prints("AutoJoiner iniciado.")
+        else
+            MainButton.Text = "HOPPER"
+            MainButton.BackgroundColor3 = Color3.fromRGB(60,120,220)
+            StatusLabel.Text = "Ready to start..."
+            prints("AutoJoiner detenido.")
+        end
+    end
+
+    MainButton.MouseButton1Click:Connect(toggleAutoJoiner)
+
+    game:GetService("UserInputService").InputBegan:Connect(function(input, gp)
+        if gp then return end
+        if input.KeyCode == Enum.KeyCode.E then
+            toggleAutoJoiner()
+        end
+    end)
+
+    -- Pegar en el input enfocado
+    local function pasteToFocusedInput(jobId)
+        local focusedBox = nil
+        for _, gui in ipairs(game:GetService("Players").LocalPlayer.PlayerGui:GetDescendants()) do
+            if gui:IsA("TextBox") and gui:IsFocused() then
+                focusedBox = gui
+                break
+            end
+        end
+        if focusedBox then
+            focusedBox.Text = jobId
+            prints("Pegado Job-ID en el input enfocado.")
+            StatusLabel.Text = "→ Job-ID pegado en el input."
+        else
+            prints("No hay ningún input enfocado para pegar el Job-ID.")
+            StatusLabel.Text = "No hay ningún input enfocado para pegar el Job-ID."
+        end
+    end
+
+    -- Simular click en el botón Join Job-ID
+    local function clickJoinButton()
+        for _, gui in ipairs(game:GetService("Players").LocalPlayer.PlayerGui:GetDescendants()) do
+            if gui:IsA("TextButton") and gui.Name == "Join Job-ID" then
+                local upConnections = getconnections(gui.MouseButton1Up)
+                for _, conn in ipairs(upConnections) do
+                    conn:Fire()
+                end
+                prints("Click realizado en botón Join Job-ID.")
+                StatusLabel.Text = "Click realizado en botón Join Job-ID."
+                break
+            end
+        end
+    end
+
+    -- WebSocket
+    local WebSocketURL = "ws://127.0.0.1:51948"
+    local function connect()
+        while true do
+            prints("Conectando a " .. WebSocketURL)
+            local success, socket = pcall(WebSocket.connect, WebSocketURL)
+
+            if success and socket then
+                prints("Conectado a WebSocket")
+                local ws = socket
+
+                ws.OnMessage:Connect(function(msg)
+                    if running then
+                        lastJobId = msg
+                        setclipboard(msg)
+                        prints("Job-ID copiado al portapapeles.")
+                        StatusLabel.Text = "→ Job-ID copiado: " .. msg
+                        pasteToFocusedInput(msg)
+                        clickJoinButton()
+                    else
+                        prints("AutoJoiner está detenido. Ignorando Job-ID.")
+                    end
+                end)
+
+                local closed = false
+                ws.OnClose:Connect(function()
+                    if not closed then
+                        closed = true
+                        prints("WebSocket cerrado, reconectando...")
+                        wait(1)
+                        connect()
+                    end
+                end)
+
+                break
+            else
+                prints("No se pudo conectar, reintentando...")
+                wait(1)
+            end
+        end
+    end
+    connect()
+end)()
